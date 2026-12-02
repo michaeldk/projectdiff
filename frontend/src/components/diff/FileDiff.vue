@@ -21,6 +21,7 @@ const emit = defineEmits<{
   toggleFile: []
   toggleHunk: [hunk: FileDiffModel['hunks'][number]]
   toggleLine: [line: Line]
+  toggleBlock: [lines: Line[]]
 }>()
 
 const canToggle = computed(
@@ -70,6 +71,7 @@ function onFileCheck(value: boolean): void {
         :is-selected="isSelected"
         @toggle-hunk="emit('toggleHunk', hunk)"
         @toggle-line="emit('toggleLine', $event)"
+        @toggle-block="emit('toggleBlock', $event)"
       />
     </template>
   </div>

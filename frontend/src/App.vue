@@ -66,6 +66,7 @@ const {
   isSelected,
   toggleLine,
   toggleHunk,
+  toggleLines,
   toggleFile,
   selectAll,
   clear,
@@ -451,6 +452,10 @@ function onToggleLine(line: Line): void {
   toggleLine(line.id, line.kind)
 }
 
+function onToggleBlock(lines: Line[]): void {
+  toggleLines(lines)
+}
+
 function onToggleActiveFile(): void {
   if (activeFile.value) toggleFile(activeFile.value)
 }
@@ -604,6 +609,7 @@ onMounted(() => {
         @toggle-file="onToggleActiveFile"
         @toggle-hunk="onToggleHunk"
         @toggle-line="onToggleLine"
+        @toggle-block="onToggleBlock"
       />
 
       <div v-else class="p-8 text-sm text-fg-muted">Select a file from the list.</div>
