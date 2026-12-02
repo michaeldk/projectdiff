@@ -8,6 +8,8 @@ import { isSelectableKind } from '@/types/diff'
 const props = defineProps<{
   line: Line
   selected: boolean
+  indeterminate?: boolean
+  showCheckbox?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -38,8 +40,9 @@ function onCheck(value: boolean): void {
   <div class="flex items-stretch" :class="lineClass">
     <div class="flex w-8 shrink-0 items-center justify-center">
       <UiCheckbox
-        v-if="selectable"
+        v-if="selectable && showCheckbox !== false"
         :model-value="selected"
+        :indeterminate="indeterminate"
         @update:model-value="onCheck"
       />
     </div>

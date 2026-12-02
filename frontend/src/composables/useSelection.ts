@@ -1,6 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 
-import type { DiffResult, FileDiff, Hunk, LineKind } from '@/types/diff'
+import type { DiffResult, FileDiff, Hunk, Line, LineKind } from '@/types/diff'
 import {
   isSelectableKind,
   selectableFileLineIds,
@@ -72,6 +72,13 @@ export function useSelection(diff: Ref<DiffResult | null>) {
     selected.value = next
   }
 
+  function toggleLines(lines: Line[]): void {
+    const ids = lines.filter((line) => isSelectableKind(line.kind)).map((line) => line.id)
+    const next = new Set(selected.value)
+    toggleIds(next, ids)
+    selected.value = next
+  }
+
   function toggleFile(file: FileDiff): void {
     if (file.binary) return
     const ids = selectableFileLineIds(file)
@@ -107,6 +114,7 @@ export function useSelection(diff: Ref<DiffResult | null>) {
     isSelected,
     toggleLine,
     toggleHunk,
+    toggleLines,
     toggleFile,
     selectAll,
     clear,

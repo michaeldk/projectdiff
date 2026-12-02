@@ -82,6 +82,25 @@ describe('useSelection', () => {
     expect(sel.hunkCheckState(h0)).toBe('unchecked')
   })
 
+  it('toggles a block of added lines together', () => {
+    const diff = ref<DiffResult | null>(sampleDiff())
+    const sel = useSelection(diff)
+    const addedLines = diff.value!.files[0]!.hunks[0]!.lines.slice(2)
+
+    sel.toggleLines(addedLines)
+    expect(sel.isSelected('0:0:2')).toBe(true)
+    expect(sel.isSelected('0:0:3')).toBe(true)
+
+    sel.toggleLine('0:0:2', 'add')
+    sel.toggleLines(addedLines)
+    expect(sel.isSelected('0:0:2')).toBe(true)
+    expect(sel.isSelected('0:0:3')).toBe(true)
+
+    sel.toggleLines(addedLines)
+    expect(sel.isSelected('0:0:2')).toBe(false)
+    expect(sel.isSelected('0:0:3')).toBe(false)
+  })
+
   it('toggles a file across hunks and reports tri-state', () => {
     const diff = ref<DiffResult | null>(sampleDiff())
     const sel = useSelection(diff)
