@@ -384,18 +384,65 @@ def test_full_both_selection_makes_b_match_a(tmp_path: Path) -> None:
     assert (repo_b / "f.txt").read_bytes() == (repo_a / "f.txt").read_bytes()
 
 
-def test_build_patch_skips_binary(tmp_path: Path) -> None:
+def test_binary_files_apply_as_whole_file_selections(tmp_path: Path) -> None:
     repo_a = init_repo(tmp_path / "a")
     repo_b = init_repo(tmp_path / "b")
-    write_file(repo_a, "pic.bin", b"a\0b")
-    write_file(repo_b, "pic.bin", b"a\0c")
+    write_file(repo_a, "modified.bin", b"A\0modified")
+    write_file(repo_b, "modified.bin", b"B\0modified")
+    write_file(repo_a, "new.bin", b"A\0new")
+    write_file(repo_b, "gone.bin", b"B\0gone")
     write_file(repo_a, "t.txt", "a\n")
     write_file(repo_b, "t.txt", "b\n")
     commit_all(repo_a)
     commit_all(repo_b)
 
     diff = compute_diff(repo_a, repo_b, pair_files(repo_a, repo_b))
-    selected = _all_change_ids(diff, "t.txt")
-    patch = build_patch(diff, selected, repo_a=repo_a, repo_b=repo_b)
-    assert b"pic.bin" not in patch
-    assert b"t.txt" in patch
+    binary_ids = [file_diff.selection_id for file_diff in diff.files if file_diff.binary]
+    assert len(binary_ids) == 3
+    assert all(selection_id is not None for selection_id in binary_ids)
+
+    before_a = _tree_hash(repo_a)
+    patch = build_patch(
+        diff,
+        [selection_id for selection_id in binary_ids if selection_id is not None],
+        repo_a=repo_a,
+        repo_b=repo_b,
+    )
+    assert b"GIT binary patch" in patch
+    result = apply_selection(
+        diff,
+        [selection_id for selection_id in binary_ids if selection_id is not None],
+        repo_a=repo_a,
+        repo_b=repo_b,
+    )
+
+    assert set(result.files) == {"modified.bin", "new.bin", "gone.bin"}
+    assert (repo_b / "modified.bin").read_bytes() == (repo_a / "modified.bin").read_bytes()
+    assert (repo_b / "new.bin").read_bytes() == (repo_a / "new.bin").read_bytes()
+    assert not (repo_b / "gone.bin").exists()
+    assert (repo_b / "t.txt").read_text(encoding="utf-8") == "b\n"
+    assert _tree_hash(repo_a) == before_a
+
+
+def test_binary_apply_check_failure_applies_nothing(tmp_path: Path) -> None:
+    repo_a = init_repo(tmp_path / "a")
+    repo_b = init_repo(tmp_path / "b")
+    write_file(repo_a, "pic.bin", b"A\0binary")
+    write_file(repo_b, "pic.bin", b"B\0binary")
+    commit_all(repo_a)
+    commit_all(repo_b)
+
+    diff = compute_diff(repo_a, repo_b, pair_files(repo_a, repo_b))
+    file_diff = diff.files[0]
+    assert file_diff.selection_id is not None
+    write_file(repo_b, "pic.bin", b"changed after diff\0")
+
+    with pytest.raises(ApplyCheckFailedError):
+        apply_selection(
+            diff,
+            [file_diff.selection_id],
+            repo_a=repo_a,
+            repo_b=repo_b,
+        )
+
+    assert (repo_b / "pic.bin").read_bytes() == b"changed after diff\0"

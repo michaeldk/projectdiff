@@ -22,7 +22,7 @@ const emit = defineEmits<{
   <div class="flex flex-col gap-2 px-4 py-3">
     <div class="flex flex-wrap items-center gap-2">
       <span class="text-sm text-fg-muted">
-        {{ selectedCount }} line{{ selectedCount === 1 ? '' : 's' }} selected
+        {{ selectedCount }} change{{ selectedCount === 1 ? '' : 's' }} selected
       </span>
       <div class="ml-auto flex items-center gap-2">
         <UiButton size="sm" variant="ghost" @click="emit('selectAll')">Select all</UiButton>

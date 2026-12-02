@@ -31,7 +31,7 @@ function toggleIds(selected: Set<string>, ids: string[]): void {
 }
 
 /**
- * Selection state for a DiffResult: a Set of selectable line IDs.
+ * Selection state for a DiffResult: a Set of selectable IDs.
  * Cleared whenever the underlying diff identity changes.
  */
 export function useSelection(diff: Ref<DiffResult | null>) {
@@ -80,7 +80,6 @@ export function useSelection(diff: Ref<DiffResult | null>) {
   }
 
   function toggleFile(file: FileDiff): void {
-    if (file.binary) return
     const ids = selectableFileLineIds(file)
     const next = new Set(selected.value)
     toggleIds(next, ids)
@@ -100,7 +99,6 @@ export function useSelection(diff: Ref<DiffResult | null>) {
   }
 
   function fileCheckState(file: FileDiff): CheckState {
-    if (file.binary) return 'unchecked'
     return checkStateForIds(selectableFileLineIds(file), selected.value)
   }
 

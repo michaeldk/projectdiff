@@ -196,8 +196,10 @@ def test_compute_diff_marks_binary(tmp_path: Path) -> None:
 
     assert by_path["pic.bin"].binary is True
     assert by_path["pic.bin"].hunks == ()
+    assert by_path["pic.bin"].selection_id == "file:pic.bin"
     assert by_path["only.bin"].binary is True
     assert by_path["only.bin"].side is FileSide.ONLY_A
+    assert by_path["only.bin"].selection_id == "file:only.bin"
 
 
 def test_compute_diff_ignores_cr_at_eol(tmp_path: Path) -> None:

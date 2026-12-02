@@ -21,7 +21,7 @@ function hunk(lines: Line[]): Hunk {
 }
 
 function file(path: string, hunks: Hunk[], side: FileDiff['side'] = 'both'): FileDiff {
-  return { path, side, binary: false, hunks }
+  return { path, side, binary: false, hunks, selection_id: null }
 }
 
 function sampleDiff(): DiffResult {
@@ -165,12 +165,13 @@ describe('useSelection', () => {
     expect(sel.selectedCount.value).toBe(0)
   })
 
-  it('skips binary files for toggle and check state', () => {
+  it('selects a binary file as one whole-file item', () => {
     const binary: FileDiff = {
       path: 'img.bin',
       side: 'both',
       binary: true,
       hunks: [],
+      selection_id: 'file:img.bin',
     }
     const diff = ref<DiffResult | null>({
       diff_id: 'bin',
@@ -178,8 +179,11 @@ describe('useSelection', () => {
     })
     const sel = useSelection(diff)
 
-    sel.toggleFile(binary)
-    expect(sel.selectedCount.value).toBe(0)
     expect(sel.fileCheckState(binary)).toBe('unchecked')
+    sel.toggleFile(binary)
+    expect(sel.selectedIds()).toEqual(['file:img.bin'])
+    expect(sel.fileCheckState(binary)).toBe('checked')
+    sel.selectAll()
+    expect(sel.selectedIds()).toEqual(['file:img.bin'])
   })
 })

@@ -26,6 +26,7 @@ export interface FileDiff {
   side: FileSide
   binary: boolean
   hunks: Hunk[]
+  selection_id: string | null
 }
 
 export interface DiffResult {
@@ -45,5 +46,6 @@ export function selectableLineIds(hunk: Hunk): string[] {
 
 /** Collect selectable line IDs from a file. */
 export function selectableFileLineIds(file: FileDiff): string[] {
+  if (file.binary) return file.selection_id === null ? [] : [file.selection_id]
   return file.hunks.flatMap(selectableLineIds)
 }
