@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
@@ -26,6 +26,31 @@ def test_is_repo_false_for_subdirectory(tmp_path: Path) -> None:
     nested = repo / "src"
     nested.mkdir()
     assert git.is_repo(nested) is False
+
+
+@pytest.mark.parametrize("host", ["wsl.localhost", "wsl$"])
+def test_safe_directory_uses_git_for_windows_unc_format(host: str) -> None:
+    path = PureWindowsPath(f"//{host}/Ubuntu/home/user/my project")
+    assert git._safe_directory(path) == f"%(prefix)///{host}/Ubuntu/home/user/my project"
+
+
+def test_safe_directory_is_limited_to_command_working_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = init_repo(tmp_path / "repo")
+    nested = repo / "nested"
+    nested.mkdir()
+    global_config = tmp_path / "global-gitconfig"
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+
+    with pytest.raises(git.GitError) as exc_info:
+        git.run_git(repo, ["-c", "safe.directory=", "rev-parse", "--show-toplevel"])
+    assert "dubious ownership" in exc_info.value.stderr
+    assert git.is_repo(repo)
+    assert not git.is_repo(nested)
+    assert not global_config.exists()
 
 
 def test_ls_files_honors_gitignore(tmp_path: Path) -> None:
