@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath
 
 # Hide the brief console flash when a windowed (no-console) build shells out to git.
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
@@ -68,6 +68,12 @@ def _assert_writable(repo: Path, args: list[str]) -> None:
         )
 
 
+def _safe_directory(path: PurePath) -> str:
+    directory = path.as_posix()
+    # Git for Windows needs the prefix form to recognize UNC safe.directory paths.
+    return f"%(prefix)/{directory}" if directory.startswith("//") else directory
+
+
 def run_git(
     repo: Path,
     args: list[str],
@@ -75,13 +81,20 @@ def run_git(
     ok_codes: tuple[int, ...] = (0,),
     input_data: bytes | str | None = None,
 ) -> GitResult:
-    """Run ``git -c core.quotepath=false <args>`` with ``cwd=repo``.
+    """Run Git with ``cwd=repo`` and a per-command safe.directory for that path.
 
     Arguments are always a list (never ``shell=True``). stdout/stderr are decoded as UTF-8.
     """
     _assert_writable(repo, args)
 
-    cmd = ["git", "-c", "core.quotepath=false", *args]
+    cmd = [
+        "git",
+        "-c",
+        "core.quotepath=false",
+        "-c",
+        f"safe.directory={_safe_directory(repo.resolve())}",
+        *args,
+    ]
     if isinstance(input_data, str):
         stdin_bytes: bytes | None = input_data.encode("utf-8")
     else:

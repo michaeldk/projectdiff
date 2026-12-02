@@ -180,6 +180,32 @@ def test_apply_selection_through_api(tmp_path: Path) -> None:
     assert (repo_b / "f.txt").read_text(encoding="utf-8") == "hello\n"
 
 
+def test_foreign_owned_repositories_work_through_api(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo_a = init_repo(tmp_path / "a")
+    repo_b = init_repo(tmp_path / "b")
+    write_file(repo_a, "f.txt", "hello\n")
+    write_file(repo_b, "f.txt", "world\n")
+    commit_all(repo_a)
+    commit_all(repo_b)
+    global_config = tmp_path / "global-gitconfig"
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+
+    api = _api(tmp_path, folder=repo_a)
+    assert api.pick_folder("a")["ok"] is True
+    computed = api.compute_diff(str(repo_a), str(repo_b))
+    assert computed["ok"] is True, computed
+    diff = computed["data"]["diff"]
+    applied = api.apply(diff["diff_id"], _change_ids(diff, "f.txt"))
+    assert applied["ok"] is True, applied
+    assert (repo_a / "f.txt").read_text(encoding="utf-8") == "hello\n"
+    assert (repo_b / "f.txt").read_text(encoding="utf-8") == "hello\n"
+    assert not global_config.exists()
+
+
 def test_apply_stale_diff(tmp_path: Path) -> None:
     api = _api(tmp_path)
     result = api.apply("missing-id", ["0:0:0"])
