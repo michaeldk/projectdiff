@@ -180,6 +180,36 @@ def diff_no_index(path_b: Path, path_a: Path, *, cwd: Path | None = None) -> str
     return result.stdout
 
 
+def diff_binary_no_index(
+    path_b: Path | None,
+    path_a: Path | None,
+    *,
+    repo_b: Path,
+    display_path: str,
+) -> bytes:
+    """Create a Git binary patch for one path, with headers relative to repo B."""
+    result = run_git(
+        repo_b,
+        [
+            "diff",
+            "--no-index",
+            "--binary",
+            "--",
+            str(path_b) if path_b is not None else "/dev/null",
+            str(path_a) if path_a is not None else "/dev/null",
+        ],
+        ok_codes=(0, 1),
+    )
+    if not result.stdout:
+        return b""
+
+    _, separator, body = result.stdout.partition("\n")
+    if not separator:
+        return b""
+    header = f"diff --git a/{display_path} b/{display_path}\n"
+    return (header + body).encode("utf-8")
+
+
 def apply_check(repo: Path, patch: bytes | str) -> None:
     """Run ``git apply --check``. Raises :class:`GitError` if the patch does not apply."""
     run_git(repo, ["apply", "--check", "--whitespace=nowarn", "-"], input_data=patch)

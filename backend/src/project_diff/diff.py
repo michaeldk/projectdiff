@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import uuid
 from collections.abc import Sequence
@@ -66,6 +67,9 @@ class FileDiff:
     side: FileSide
     binary: bool
     hunks: tuple[Hunk, ...]
+    selection_id: str | None = None
+    source_hash: str | None = None
+    destination_hash: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -73,6 +77,7 @@ class FileDiff:
             "side": self.side.value,
             "binary": self.binary,
             "hunks": [hunk.to_dict() for hunk in self.hunks],
+            "selection_id": self.selection_id,
         }
 
 
@@ -126,7 +131,13 @@ def parse_unified_diff(
     forward slashes). Returns ``None`` when there are no hunks.
     """
     if binary:
-        return FileDiff(path=path, side=side, binary=True, hunks=())
+        return FileDiff(
+            path=path,
+            side=side,
+            binary=True,
+            hunks=(),
+            selection_id=f"file:{path}",
+        )
 
     hunks = _parse_hunks(text, file_idx=file_idx)
     if not hunks:
@@ -140,10 +151,18 @@ def synthesize_added(
     *,
     file_idx: int = 0,
     binary: bool = False,
+    source_hash: str | None = None,
 ) -> FileDiff:
     """Synthesize an all-added FileDiff for a file that exists only in A."""
     if binary:
-        return FileDiff(path=path, side=FileSide.ONLY_A, binary=True, hunks=())
+        return FileDiff(
+            path=path,
+            side=FileSide.ONLY_A,
+            binary=True,
+            hunks=(),
+            selection_id=f"file:{path}",
+            source_hash=source_hash,
+        )
     return FileDiff(
         path=path,
         side=FileSide.ONLY_A,
@@ -167,10 +186,18 @@ def synthesize_removed(
     *,
     file_idx: int = 0,
     binary: bool = False,
+    destination_hash: str | None = None,
 ) -> FileDiff:
     """Synthesize an all-removed FileDiff for a file that exists only in B."""
     if binary:
-        return FileDiff(path=path, side=FileSide.ONLY_B, binary=True, hunks=())
+        return FileDiff(
+            path=path,
+            side=FileSide.ONLY_B,
+            binary=True,
+            hunks=(),
+            selection_id=f"file:{path}",
+            destination_hash=destination_hash,
+        )
     return FileDiff(
         path=path,
         side=FileSide.ONLY_B,
@@ -206,21 +233,45 @@ def _diff_entry(
 ) -> FileDiff | None:
     if entry.side is FileSide.ONLY_A:
         if entry.binary:
-            return synthesize_added(entry.path, (), file_idx=file_idx, binary=True)
+            source = (repo_a / entry.path).read_bytes()
+            return synthesize_added(
+                entry.path,
+                (),
+                file_idx=file_idx,
+                binary=True,
+                source_hash=_hash_bytes(source),
+            )
         lines = read_text_lines(repo_a / entry.path)
         return synthesize_added(entry.path, lines, file_idx=file_idx)
 
     if entry.side is FileSide.ONLY_B:
         if entry.binary:
-            return synthesize_removed(entry.path, (), file_idx=file_idx, binary=True)
+            destination = (repo_b / entry.path).read_bytes()
+            return synthesize_removed(
+                entry.path,
+                (),
+                file_idx=file_idx,
+                binary=True,
+                destination_hash=_hash_bytes(destination),
+            )
         lines = read_text_lines(repo_b / entry.path)
         return synthesize_removed(entry.path, lines, file_idx=file_idx)
 
     # both
     if entry.binary:
-        if (repo_a / entry.path).read_bytes() == (repo_b / entry.path).read_bytes():
+        source = (repo_a / entry.path).read_bytes()
+        destination = (repo_b / entry.path).read_bytes()
+        if source == destination:
             return None
-        return FileDiff(path=entry.path, side=FileSide.BOTH, binary=True, hunks=())
+        return FileDiff(
+            path=entry.path,
+            side=FileSide.BOTH,
+            binary=True,
+            hunks=(),
+            selection_id=f"file:{entry.path}",
+            source_hash=_hash_bytes(source),
+            destination_hash=_hash_bytes(destination),
+        )
 
     raw = git.diff_no_index(repo_b / entry.path, repo_a / entry.path, cwd=repo_b)
     if not raw.strip():
@@ -231,6 +282,10 @@ def _diff_entry(
         side=FileSide.BOTH,
         file_idx=file_idx,
     )
+
+
+def _hash_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def _single_hunk(

@@ -66,9 +66,9 @@ Before finishing any task, run ruff, pytest, type-check and Vitest, and fix what
 2. **List files.** In each repo, list tracked and untracked-but-not-ignored files with `git ls-files --cached --others --exclude-standard`, so each side's `.gitignore` is honored. Then remove anything matching the app-level exclude list, which the user can edit in the UI.
 3. **Pair files** by relative path: in both, only in A, only in B.
 4. **Diff** each differing pair with `git diff --no-index --ignore-cr-at-eol`, oriented so that applying the result turns B's file into A's. Exit code 1 means "differences found", not failure.
-5. **Display.** The backend parses the diff into a model (files, hunks, lines, each line with a stable ID) and sends that to the frontend. The frontend never parses raw diff text.
-6. **Select.** The user ticks lines, hunks or whole files. Selection state lives in the frontend as a set of line IDs.
-7. **Apply.** The frontend sends the selected line IDs. The backend builds the patch, runs `git apply --check`, then `git apply` in B. Changes land in B's working tree only.
+5. **Display.** The backend parses the diff into a model (files, hunks, lines, each line with a stable ID) and sends that to the frontend. Binary files have no hunks and expose one stable whole-file selection ID. The frontend never parses raw diff text.
+6. **Select.** The user ticks lines, hunks or whole files. Selection state lives in the frontend as a set of selectable IDs.
+7. **Apply.** The frontend sends the selected IDs. The backend builds the patch, runs `git apply --check`, then `git apply` in B. Binary selections use Git binary patches and apply as whole-file copies from A, or delete B-only files. Changes land in B's working tree only.
 
 ## Rules that must hold
 
@@ -85,11 +85,11 @@ Before finishing any task, run ruff, pytest, type-check and Vitest, and fix what
 
 ## Out of scope for v1
 
-Do not build these unless asked: binary file handling (list them as "binary, not supported"), rename detection, a non-git folder as destination, committing or staging on the user's behalf, i18n.
+Do not build these unless asked: rename detection, a non-git folder as destination, committing or staging on the user's behalf, i18n.
 
 ## Testing
 
-- **pytest:** build temporary git repos with `tmp_path` and exercise the real `git` binary; do not mock git. Required coverage: file listing with ignore rules, diff parsing, partial-line patch building, CRLF/LF mixes, files only in A, files only in B, dirty-destination soft warning (`destination_dirty`), failed `--check`.
+- **pytest:** build temporary git repos with `tmp_path` and exercise the real `git` binary; do not mock git. Required coverage: file listing with ignore rules, diff parsing, partial-line patch building, CRLF/LF mixes, files only in A, files only in B, binary whole-file copy and deletion, dirty-destination soft warning (`destination_dirty`), failed `--check`.
 - **Vitest:** selection logic (line, hunk, file toggles and their interaction) and the API wrapper. Component snapshot tests are not required.
 
 ## Conventions

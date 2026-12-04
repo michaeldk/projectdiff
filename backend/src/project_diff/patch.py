@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,6 +58,8 @@ def build_patch(
 
     for file_diff in diff.files:
         if file_diff.binary:
+            if file_diff.selection_id in selected:
+                chunks.append(_build_binary_patch(file_diff, repo_a=repo_a, repo_b=repo_b))
             continue
         file_patch = _build_file_patch(file_diff, selected, repo_a=repo_a, repo_b=repo_b)
         if file_patch:
@@ -128,8 +131,55 @@ def _applied_paths(diff: DiffResult, selected_ids: Collection[str]) -> tuple[str
     return tuple(
         file_diff.path
         for file_diff in diff.files
-        if not file_diff.binary and _file_has_selected_change(file_diff, selected)
+        if (
+            file_diff.selection_id in selected
+            if file_diff.binary
+            else _file_has_selected_change(file_diff, selected)
+        )
     )
+
+
+def _build_binary_patch(file_diff: FileDiff, *, repo_a: Path, repo_b: Path) -> bytes:
+    path_a = repo_a / file_diff.path if file_diff.side is not FileSide.ONLY_B else None
+    path_b = repo_b / file_diff.path if file_diff.side is not FileSide.ONLY_A else None
+    if path_a is not None:
+        _check_binary_snapshot(path_a, file_diff.source_hash, "source", file_diff.path)
+    if path_b is not None:
+        _check_binary_snapshot(
+            path_b,
+            file_diff.destination_hash,
+            "destination",
+            file_diff.path,
+        )
+
+    patch = git.diff_binary_no_index(
+        path_b,
+        path_a,
+        repo_b=repo_b,
+        display_path=file_diff.path,
+    )
+    if not patch:
+        raise ApplyCheckFailedError(f"Could not build binary patch for {file_diff.path}")
+    return patch
+
+
+def _check_binary_snapshot(
+    path: Path,
+    expected_hash: str | None,
+    side: str,
+    display_path: str,
+) -> None:
+    if expected_hash is None:
+        if path.exists() or path.is_symlink():
+            raise ApplyCheckFailedError(
+                f"{side.title()} binary file changed since diff was computed: {display_path}"
+            )
+        return
+
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected_hash:
+        raise ApplyCheckFailedError(
+            f"{side.title()} binary file changed since diff was computed: {display_path}"
+        )
 
 
 def _file_has_selected_change(file_diff: FileDiff, selected: set[str]) -> bool:

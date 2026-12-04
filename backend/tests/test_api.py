@@ -180,6 +180,29 @@ def test_apply_selection_through_api(tmp_path: Path) -> None:
     assert (repo_b / "f.txt").read_text(encoding="utf-8") == "hello\n"
 
 
+def test_apply_binary_file_through_api(tmp_path: Path) -> None:
+    repo_a = init_repo(tmp_path / "a")
+    repo_b = init_repo(tmp_path / "b")
+    write_file(repo_a, "pic.bin", b"A\0binary")
+    write_file(repo_b, "pic.bin", b"B\0binary")
+    commit_all(repo_a)
+    commit_all(repo_b)
+
+    api = _api(tmp_path)
+    computed = api.compute_diff(str(repo_a), str(repo_b))
+    file_diff = computed["data"]["diff"]["files"][0]
+    assert file_diff["selection_id"] == "file:pic.bin"
+    assert file_diff["binary"] is True
+
+    applied = api.apply(
+        computed["data"]["diff"]["diff_id"],
+        [file_diff["selection_id"]],
+    )
+    assert applied["ok"] is True
+    assert applied["data"]["files"] == ["pic.bin"]
+    assert (repo_b / "pic.bin").read_bytes() == b"A\0binary"
+
+
 def test_foreign_owned_repositories_work_through_api(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

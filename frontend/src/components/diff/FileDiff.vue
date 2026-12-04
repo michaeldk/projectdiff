@@ -24,9 +24,7 @@ const emit = defineEmits<{
   toggleBlock: [lines: Line[]]
 }>()
 
-const canToggle = computed(
-  () => !props.file.binary && selectableFileLineIds(props.file).length > 0,
-)
+const canToggle = computed(() => selectableFileLineIds(props.file).length > 0)
 const checked = computed(() => props.checkState === 'checked')
 const indeterminate = computed(() => props.checkState === 'indeterminate')
 
@@ -58,7 +56,8 @@ function onFileCheck(value: boolean): void {
     </div>
 
     <UiAlert v-if="file.binary" tone="warning" class="m-3">
-      Binary file — not supported for diff or apply.
+      Binary files are selected as a whole. Applying copies A's file, or deletes this file when it
+      exists only in B.
     </UiAlert>
 
     <template v-else>

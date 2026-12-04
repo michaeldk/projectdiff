@@ -19,7 +19,6 @@ const emit = defineEmits<{
 }>()
 
 function isSelectable(entry: FileEntry): boolean {
-  if (entry.binary) return false
   const file = props.filesByPath.get(entry.path)
   if (!file) return false
   return selectableFileLineIds(file).length > 0
